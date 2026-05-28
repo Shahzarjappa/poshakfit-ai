@@ -236,6 +236,18 @@ def get_model_and_preprocessor() -> Tuple[Any, SizeDataPreprocessor]:
 # ENDPOINTS
 # ==========================================
 
+@app.get("/")
+def read_root() -> Dict[str, str]:
+    """
+    Root endpoint returning basic info and links.
+    """
+    return {
+        "app": "PoshakFit AI Pakistani Clothing Size Recommendation API",
+        "status": "online",
+        "documentation": "/docs",
+        "health": "/api/v1/health"
+    }
+
 @app.get("/api/v1/health", response_model=HealthResponse)
 def get_health() -> Dict[str, Any]:
     """
