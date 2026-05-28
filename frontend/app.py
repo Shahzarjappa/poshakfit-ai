@@ -11,20 +11,34 @@ import requests
 import streamlit as st
 import pandas as pd
 
-# Define API URL from secrets (Streamlit Cloud production) or fallback (local environment)
-API_URL: str = st.secrets.get("API_URL", "http://127.0.0.1:8000")
-
-# ==========================================
-# CUSTOM THEME & CSS STYLING
-# ==========================================
-
-# Set up page configurations
+# Set up page configurations FIRST before any other streamlit API calls
 st.set_page_config(
     page_title="Pakistani Brand Size Predictor",
     page_icon="👚",
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Check if a secrets.toml file exists locally or if running on Streamlit Cloud
+# This prevents Streamlit from showing a warning banner at the top of the local app
+import os
+secrets_exist = (
+    Path(".streamlit/secrets.toml").exists() or 
+    Path("~/.streamlit/secrets.toml").expanduser().exists() or
+    os.getenv("STREAMLIT_SHARING") is not None
+)
+
+if secrets_exist:
+    try:
+        API_URL: str = st.secrets.get("API_URL", "http://127.0.0.1:8000")
+    except Exception:
+        API_URL = "http://127.0.0.1:8000"
+else:
+    API_URL = "http://127.0.0.1:8000"
+
+# ==========================================
+# CUSTOM THEME & CSS STYLING
+# ==========================================
 
 # Premium Brand Colors:
 # Primary:    #8B2252 (Rich Plum / Burgundy)
@@ -75,6 +89,82 @@ CUSTOM_CSS = """
         border-radius: 12px;
         padding: 24px;
         box-shadow: 0 4px 6px rgba(139, 34, 82, 0.08);
+    }
+
+    /* 3D Rotating Size Cube scene */
+    .scene {
+        width: 160px;
+        height: 160px;
+        perspective: 600px;
+        margin: 40px auto;
+    }
+
+    .cube {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        transform-style: preserve-3d;
+        animation: rotateCube 16s infinite linear;
+    }
+
+    @keyframes rotateCube {
+        0% { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+        100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(360deg); }
+    }
+
+    .cube__face {
+        position: absolute;
+        width: 160px;
+        height: 160px;
+        border: 2px solid #D4AF37;
+        line-height: 160px;
+        font-size: 2.8rem;
+        font-weight: 800;
+        color: white;
+        text-align: center;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(139, 34, 82, 0.9) 0%, rgba(94, 20, 53, 0.9) 100%);
+        backdrop-filter: blur(5px);
+        box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.2), 0 0 15px rgba(139, 34, 82, 0.3);
+    }
+
+    /* Cube face positions */
+    .cube__face--front  { transform: rotateY(  0deg) translateZ(80px); }
+    .cube__face--back   { transform: rotateY(180deg) translateZ(80px); }
+    .cube__face--right  { transform: rotateY( 90deg) translateZ(80px); }
+    .cube__face--left   { transform: rotateY(-90deg) translateZ(80px); }
+    .cube__face--top    { transform: rotateX( 90deg) translateZ(80px); }
+    .cube__face--bottom { transform: rotateX(-90deg) translateZ(80px); }
+
+    /* 3D Card flip entrance */
+    @keyframes flipEntrance {
+        0% {
+            transform: rotateY(-90deg) rotateX(15deg) scale(0.85);
+            opacity: 0;
+        }
+        100% {
+            transform: rotateY(0deg) rotateX(0deg) scale(1);
+            opacity: 1;
+        }
+    }
+
+    .results-card-3d {
+        background: linear-gradient(135deg, #8B2252 0%, #5E1435 100%);
+        border: 2px solid #D4AF37;
+        border-radius: 15px;
+        padding: 30px;
+        text-align: center;
+        color: white;
+        box-shadow: 0 15px 30px rgba(139, 34, 82, 0.25), 0 0 15px rgba(212, 175, 55, 0.1);
+        transform-style: preserve-3d;
+        perspective: 1000px;
+        animation: flipEntrance 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.4s ease;
+    }
+
+    .results-card-3d:hover {
+        transform: translateY(-8px) rotateX(8deg) rotateY(-8deg);
+        box-shadow: 0 25px 40px rgba(139, 34, 82, 0.35), 0 0 25px rgba(212, 175, 55, 0.25);
     }
 </style>
 """
@@ -274,14 +364,12 @@ with col_result:
                 # Render recommendation card
                 st.markdown(
                     f"""
-                    <div class="results-card">
-                        <div style="background-color: #8B2252; padding: 25px; border-radius: 10px; border: 2px solid #D4AF37; text-align: center; color: white;">
-                            <span style="margin: 0; font-size: 1rem; color: #D4AF37; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; display: block;">RECOMMENDED SIZE</span>
-                            <span style="margin: 10px 0 0 0; font-size: 4.5rem; font-weight: 800; color: white; display: block; line-height: 1;">{size}</span>
-                        </div>
-                        <div style="margin-top: 20px;">
-                            <p style="font-size: 1rem; color: #2C2C2C; margin-bottom: 5px;">
-                                <b>Brand Fitting Note:</b> {note}
+                    <div class="results-card-3d">
+                        <span style="margin: 0; font-size: 1rem; color: #D4AF37; text-transform: uppercase; letter-spacing: 2px; font-weight: bold; display: block;">RECOMMENDED SIZE</span>
+                        <span style="margin: 10px 0 15px 0; font-size: 5rem; font-weight: 800; color: white; display: block; line-height: 1; text-shadow: 0 4px 10px rgba(0,0,0,0.3);">{size}</span>
+                        <div style="border-top: 1px solid rgba(212, 175, 55, 0.3); padding-top: 15px; margin-top: 15px;">
+                            <p style="font-size: 1rem; color: #FDF6EC; margin: 0; font-style: italic;">
+                                <b>Fitting Note:</b> {note}
                             </p>
                         </div>
                     </div>
@@ -331,8 +419,30 @@ with col_result:
             st.error(f"Failed to communicate with prediction service: {e}")
             
     else:
-        # Prompt to submit measurements
-        st.info("Input measurements and fit parameters, then click 'Recommend My Size' to generate predictions.")
+        # Welcoming header and 3D rotating size box cube intro
+        st.markdown(
+            """
+            <div style="text-align: center; margin-top: 20px;">
+                <p style="font-size: 1.1rem; color: #2C2C2C; font-weight: 500;">
+                    Your personalized fit analysis will appear here.
+                </p>
+                <p style="font-size: 0.9rem; color: #8B2252; margin-bottom: 20px;">
+                    Fill in your measurements and click "Recommend My Size"
+                </p>
+            </div>
+            <div class="scene">
+                <div class="cube">
+                    <div class="cube__face cube__face--front">M</div>
+                    <div class="cube__face cube__face--back">S</div>
+                    <div class="cube__face cube__face--right">L</div>
+                    <div class="cube__face cube__face--left">XS</div>
+                    <div class="cube__face cube__face--top">XL</div>
+                    <div class="cube__face cube__face--bottom">XXL</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
 # ==========================================
 # SIDEBAR HISTORICAL ANALYTICS
