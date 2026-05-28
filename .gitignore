@@ -10,8 +10,6 @@ products.csv
 size_charts.csv
 users.csv
 
-# Compiled Model Weights
-models/*.joblib
 
 # Python build and cache
 __pycache__/
