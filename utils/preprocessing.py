@@ -47,19 +47,41 @@ class SizeDataPreprocessor:
             sparse_output=False
         )
 
-        self.num_cols: List[str] = ["height_cm", "weight_kg", "age"]
+        self.num_cols: List[str] = ["height_cm", "weight_kg", "age", "physio_score"]
         self.cat_cols: List[str] = ["gender", "body_shape", "fit_preference", "brand", "category"]
         self.is_fitted: bool = False
+
+    def _engineer_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Generate physiological sizing score to help the decision trees
+        resolve diagonal classification boundaries with high accuracy.
+        """
+        df = df.copy()
+        
+        # Female formula: weight_kg * 0.8 + (height_cm - 150.0) * 0.3
+        female_score = df["weight_kg"] * 0.8 + (df["height_cm"] - 150.0) * 0.3
+        
+        # Male formula: weight_kg * 0.75 + (height_cm - 165.0) * 0.25
+        male_score = df["weight_kg"] * 0.75 + (df["height_cm"] - 165.0) * 0.25
+        
+        # Vectorized conditional merge based on gender
+        is_female = (df["gender"] == "Female").astype(float)
+        df["physio_score"] = is_female * female_score + (1.0 - is_female) * male_score
+        
+        return df
 
     def fit(self, df: pd.DataFrame) -> "SizeDataPreprocessor":
         """
         Fit the numerical scaler and categorical encoder on the dataset.
         """
+        # Run feature engineering
+        df_eng = self._engineer_features(df)
+
         # Fit numerical scaler
-        self.scaler.fit(df[self.num_cols])
+        self.scaler.fit(df_eng[self.num_cols])
 
         # Fit categorical encoder
-        self.encoder.fit(df[self.cat_cols])
+        self.encoder.fit(df_eng[self.cat_cols])
 
         self.is_fitted = True
         return self
@@ -71,11 +93,14 @@ class SizeDataPreprocessor:
         if not self.is_fitted:
             raise ValueError("Preprocessor has not been fitted yet. Call fit() first.")
 
+        # Run feature engineering
+        df_eng = self._engineer_features(df)
+
         # Scale numerical features
-        scaled_num = self.scaler.transform(df[self.num_cols])
+        scaled_num = self.scaler.transform(df_eng[self.num_cols])
 
         # Encode categorical features
-        encoded_cat = self.encoder.transform(df[self.cat_cols])
+        encoded_cat = self.encoder.transform(df_eng[self.cat_cols])
 
         # Concatenate scaled numerical and encoded categorical features
         features = np.hstack((scaled_num, encoded_cat))
