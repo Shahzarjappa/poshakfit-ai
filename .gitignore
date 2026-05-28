@@ -1,0 +1,23 @@
+# Local Environment / Secrets
+.env
+.streamlit/secrets.toml
+
+# Databases and CSVs
+data/analytics.db
+data/clothing_sizes.csv
+interactions.csv
+products.csv
+size_charts.csv
+users.csv
+
+# Compiled Model Weights
+models/*.joblib
+
+# Python build and cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+ENV/
